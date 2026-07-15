@@ -1,0 +1,24 @@
+{
+  "domain_blocklist": [
+    {"id": "SIG-DOM-001", "suffix": "badc2.net", "name": "Known C2 domain (demo blocklist)", "severity": "critical"},
+    {"id": "SIG-DOM-002", "suffix": "tunnel.badc2.net", "name": "Known DNS tunneling endpoint (demo blocklist)", "severity": "critical"}
+  ],
+  "ip_blocklist": [
+    {"id": "SIG-IP-001", "ip": "185.220.101.9", "name": "Known malicious infrastructure (demo blocklist)", "severity": "critical"},
+    {"id": "SIG-IP-002", "ip": "203.0.113.99", "name": "Suspected C2 rendezvous point (demo blocklist)", "severity": "high"}
+  ],
+  "user_agent_blocklist": [
+    {"id": "SIG-UA-001", "pattern": "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)", "name": "Legacy fingerprint commonly spoofed by malware loaders", "severity": "medium"},
+    {"id": "SIG-UA-002", "pattern": "python-requests", "name": "Default scripting-library User-Agent seen outside expected automation", "severity": "low"}
+  ],
+  "payload_signatures": [
+    {
+      "id": "SIG-PAY-001",
+      "name": "EICAR Antivirus Test String",
+      "pattern": "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+      "severity": "low",
+      "category": "test-signature",
+      "note": "Public, standardized antivirus/IDS test string (not real malware) — useful for proving the detector fires end-to-end."
+    }
+  ]
+}

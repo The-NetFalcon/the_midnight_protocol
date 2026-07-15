@@ -1,0 +1,10 @@
+{
+  "source_path": "sample.pcap",
+  "source_file_sha256": "36bcace6b191783b9b5dea0331c403660dea1f6cb3d009218f14e76294e7cc50",
+  "packet_count": 46,
+  "capture_window_start": 1750000000.0,
+  "capture_window_end": 1750000015.055,
+  "ingested_at": 1784085393.5747871,
+  "case_id": "CCB/AHM/2026/0042",
+  "investigator": "Officer Name"
+}

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Midnight Protocol — Network Forensics Console</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #10162a;
+    --panel-2: #0d1224;
+    --border: rgba(79, 216, 232, 0.14);
+    --border-strong: rgba(79, 216, 232, 0.32);
+    --cyan: #3fd8e0;
+    --cyan-dim: rgba(63, 216, 224, 0.5);
+    --amber: #f2a73b;
+    --crimson: #ff4d5e;
+    --violet: #9b7fe8;
+    --slate: #55618a;
+    --text: #e8ecf6;
+    --text-muted: #6f7b96;
+    --text-dim: #47506b;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(ellipse at top, #0e1428 0%, var(--bg) 55%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 28px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 28px);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 22px;
+  }
+
+  .wrap { max-width: 1320px; margin: 0 auto; }
+
+  /* ---------- header ---------- */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .brand-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: var(--cyan);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .case-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .case-meta span b { color: var(--text); font-weight: 600; }
+
+  .status-block { text-align: right; }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border: 1px solid var(--border-strong);
+    color: var(--text-muted);
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+  .status-pill.live { color: var(--crimson); border-color: rgba(255,77,94,0.4); }
+  .status-pill.live .status-dot { background: var(--crimson); animation: blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.25;} }
+
+  .controls { margin-top: 10px; display: flex; gap: 8px; justify-content: flex-end; }
+  button {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid var(--border-strong);
+    padding: 8px 14px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  button:hover:not(:disabled) { background: var(--cyan); color: #001014; }
+  button:disabled { color: var(--text-dim); border-color: var(--border); cursor: not-allowed; }
+  select {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--panel-2);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+  }
+
+  /* ---------- pulse trace (signature element) ---------- */
+  .pulse-panel {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    margin-bottom: 18px;
+    position: relative;
+  }
+  .pulse-label {
+    position: absolute;
+    top: 10px; left: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    z-index: 2;
+  }
+  .pulse-legend {
+    position: absolute;
+    top: 10px; right: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    display: flex;
+    gap: 14px;
+    z-index: 2;
+  }
+  .pulse-legend span { display: flex; align-items: center; gap: 5px; color: var(--text-muted); }
+  .swatch { width: 8px; height: 8px; display: inline-block; }
+  canvas#pulse { display: block; width: 100%; height: 150px; }
+
+  /* ---------- stat tiles ---------- */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  .tile { background: var(--panel-2); padding: 14px 16px; }
+  .tile .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+  .tile .value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1;
+  }
+  .tile.crit .value { color: var(--crimson); }
+  .tile.high .value { color: var(--amber); }
+
+  /* ---------- main grid ---------- */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2,1fr); } }
+
+  .panel {
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .panel-head {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .panel-body { max-height: 480px; overflow-y: auto; }
+
+  /* alert feed */
+  .alert-row {
+    display: flex;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    animation: slidein 0.25s ease-out;
+    align-items: flex-start;
+  }
+  @keyframes slidein { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: translateX(0); } }
+  .sev-bar { width: 3px; align-self: stretch; flex-shrink: 0; }
+  .sev-bar.critical { background: var(--crimson); }
+  .sev-bar.high { background: var(--amber); }
+  .sev-bar.medium { background: var(--cyan); }
+  .sev-bar.low { background: var(--slate); }
+  .alert-body { flex: 1; min-width: 0; }
+  .alert-top { display: flex; justify-content: space-between; gap: 8px; }
+  .alert-name { font-weight: 600; font-size: 13px; }
+  .alert-sev {
+    font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 1px 6px; border: 1px solid currentColor; flex-shrink: 0; height: fit-content;
+  }
+  .alert-sev.critical { color: var(--crimson); }
+  .alert-sev.high { color: var(--amber); }
+  .alert-sev.medium { color: var(--cyan); }
+  .alert-sev.low { color: var(--slate); }
+  .alert-desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .alert-meta { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 5px; }
+  .spark { margin-top: 6px; }
+
+  /* packet feed */
+  .pkt-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 50px 60px;
+    gap: 8px;
+    padding: 6px 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    color: var(--text-muted);
+    animation: slidein 0.2s ease-out;
+  }
+  .pkt-row .proto { color: var(--text); }
+  .pkt-row .tag {
+    font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 1px 5px; justify-self: start; border: 1px solid var(--border-strong); color: var(--text-muted);
+  }
+  .tag.dns { color: var(--cyan); border-color: var(--cyan-dim); }
+  .tag.http { color: var(--amber); border-color: rgba(242,167,59,0.4); }
+  .tag.smtp { color: var(--violet); border-color: rgba(155,127,232,0.4); }
+
+  .empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--panel-2); }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .alert-row, .pkt-row { animation: none; }
+    .status-pill.live .status-dot { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="brand-eyebrow">Cyber Crime Branch — Network Forensics Unit</div>
+      <h1>The Midnight Protocol</h1>
+      <div class="case-meta">
+        <span>Case <b id="case-id">—</b></span>
+        <span>Source <b id="source-file">—</b></span>
+        <span>SHA-256 <b id="source-hash">—</b></span>
+        <span>Packets in evidence <b id="packet-total">—</b></span>
+      </div>
+    </div>
+    <div class="status-block">
+      <div class="status-pill" id="status-pill"><span class="status-dot"></span><span id="status-text">Idle</span></div>
+      <div class="controls">
+        <select id="speed">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="2">2x</option>
+          <option value="4">4x</option>
+        </select>
+        <button id="btn-start">Begin Capture</button>
+        <button id="btn-reset" disabled>Reset Case</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="pulse-panel">
+    <div class="pulse-label">Live Signal — Packet Arrival Trace</div>
+    <div class="pulse-legend">
+      <span><i class="swatch" style="background:var(--cyan)"></i>DNS</span>
+      <span><i class="swatch" style="background:var(--amber)"></i>HTTP</span>
+      <span><i class="swatch" style="background:var(--violet)"></i>SMTP</span>
+      <span><i class="swatch" style="background:var(--slate)"></i>Other</span>
+      <span><i class="swatch" style="background:var(--crimson)"></i>Alert</span>
+    </div>
+    <canvas id="pulse"></canvas>
+  </div>
+
+  <div class="stats">
+    <div class="tile"><div class="label">Packets Processed</div><div class="value" id="stat-packets">0</div></div>
+    <div class="tile"><div class="label">Active Flows</div><div class="value" id="stat-flows">0</div></div>
+    <div class="tile"><div class="label">Alerts Raised</div><div class="value" id="stat-alerts">0</div></div>
+    <div class="tile high"><div class="label">High Severity</div><div class="value" id="stat-high">0</div></div>
+    <div class="tile crit"><div class="label">Critical Severity</div><div class="value" id="stat-crit">0</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-head"><span>Threat Alert Feed</span><span id="alert-count">0 events</span></div>
+      <div class="panel-body" id="alert-feed">
+        <div class="empty-state">No alerts yet. Begin capture to start analysis.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Live Packet Stream</span><span id="pkt-count">0 packets</span></div>
+      <div class="panel-body" id="pkt-feed">
+        <div class="empty-state">Awaiting capture start.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COLORS = { DNS: '#3fd8e0', HTTP: '#f2a73b', SMTP: '#9b7fe8', OTHER: '#55618a', ALERT: '#ff4d5e' };
+const SEV_COLOR = { critical: '#ff4d5e', high: '#f2a73b', medium: '#3fd8e0', low: '#55618a' };
+
+let eventSource = null;
+let running = false;
+let pulseTicks = []; // {t, color, amp}
+
+const canvas = document.getElementById('pulse');
+const ctx = canvas.getContext('2d');
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * devicePixelRatio;
+  canvas.height = rect.height * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+window.addEventListener('resize', () => { resizeCanvas(); });
+resizeCanvas();
+
+function drawPulse() {
+  const w = canvas.getBoundingClientRect().width;
+  const h = canvas.getBoundingClientRect().height;
+  ctx.clearRect(0, 0, w, h);
+  const mid = h / 2;
+
+  // baseline
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+
+  const now = performance.now();
+  const windowMs = 12000;
+  pulseTicks = pulseTicks.filter(t => now - t.t < windowMs);
+
+  pulseTicks.forEach(tick => {
+    const age = now - tick.t;
+    const x = w - (age / windowMs) * w;
+    const amp = tick.amp * (h * 0.38);
+    ctx.strokeStyle = tick.color;
+    ctx.lineWidth = tick.alert ? 2.5 : 1.4;
+    ctx.globalAlpha = Math.max(0.15, 1 - age / windowMs);
+    ctx.beginPath();
+    ctx.moveTo(x, mid);
+    ctx.lineTo(x, mid - amp);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, mid);
+    ctx.lineTo(x, mid + amp * 0.4);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+
+  requestAnimationFrame(drawPulse);
+}
+requestAnimationFrame(drawPulse);
+
+function addPulse(protocol, length, isAlert) {
+  const color = COLORS[protocol] || COLORS.OTHER;
+  const amp = Math.min(1, 0.25 + Math.log10(Math.max(length, 1)) / 4);
+  pulseTicks.push({ t: performance.now(), color: isAlert ? COLORS.ALERT : color, amp: isAlert ? 1 : amp, alert: isAlert });
+}
+
+function sparkline(intervals) {
+  if (!intervals || !intervals.length) return '';
+  const max = Math.max(...intervals, 0.001);
+  const bars = intervals.map(v => Math.max(2, Math.round((v / max) * 16)));
+  const svg = bars.map((b, i) => `<rect x="${i*6}" y="${16-b}" width="4" height="${b}" fill="var(--cyan)" />`).join('');
+  return `<svg class="spark" width="${bars.length*6}" height="16">${svg}</svg>`;
+}
+
+function fmtTime(ts) {
+  const d = new Date(ts * 1000);
+  return d.toISOString().substr(11, 12);
+}
+
+function pushAlert(a) {
+  const feed = document.getElementById('alert-feed');
+  const empty = feed.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const row = document.createElement('div');
+  row.className = 'alert-row';
+  row.innerHTML = `
+    <div class="sev-bar ${a.severity}"></div>
+    <div class="alert-body">
+      <div class="alert-top">
+        <span class="alert-name">${a.rule_name}</span>
+        <span class="alert-sev ${a.severity}">${a.severity}</span>
+      </div>
+      <div class="alert-desc">${a.description}</div>
+      <div class="alert-meta">${fmtTime(a.timestamp)} · ${a.src_ip || '?'} → ${a.dst_ip || '?'} · ${a.category} · ${a.rule_id}</div>
+      ${a.evidence && a.evidence.intervals ? sparkline(a.evidence.intervals) : ''}
+    </div>
+  `;
+  feed.prepend(row);
+  document.getElementById('alert-count').textContent = feed.querySelectorAll('.alert-row').length + ' events';
+}
+
+function pushPacket(p) {
+  const feed = document.getElementById('pkt-feed');
+  const empty = feed.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const row = document.createElement('div');
+  row.className = 'pkt-row';
+  const tagClass = (p.app_protocol || '').toLowerCase();
+  row.innerHTML = `
+    <span>${fmtTime(p.timestamp).substr(0,8)}</span>
+    <span class="proto">${p.src_ip || '?'}:${p.src_port ?? ''} → ${p.dst_ip || '?'}:${p.dst_port ?? ''}</span>
+    <span class="tag ${tagClass}">${p.app_protocol || 'OTHER'}</span>
+    <span>${p.length}B</span>
+  `;
+  feed.prepend(row);
+  while (feed.children.length > 60) feed.removeChild(feed.lastChild);
+  document.getElementById('pkt-count').textContent = feed.querySelectorAll('.pkt-row').length + ' shown';
+}
+
+function setStatus(live) {
+  const pill = document.getElementById('status-pill');
+  const text = document.getElementById('status-text');
+  if (live) { pill.classList.add('live'); text.textContent = 'Live Capture'; }
+  else { pill.classList.remove('live'); text.textContent = 'Idle'; }
+}
+
+function loadCaseInfo() {
+  fetch('/api/case-info').then(r => r.json()).then(info => {
+    document.getElementById('case-id').textContent = info.case_id || '—';
+    document.getElementById('source-file').textContent = info.source_file || '—';
+    document.getElementById('source-hash').textContent = (info.source_sha256 || '').substr(0, 16) + '…';
+    document.getElementById('packet-total').textContent = info.packet_count ?? '—';
+  });
+}
+loadCaseInfo();
+
+function connectStream() {
+  eventSource = new EventSource('/api/stream');
+  eventSource.onmessage = (e) => {
+    const evt = JSON.parse(e.data);
+    if (evt.type === 'packet') {
+      addPulse(evt.app_protocol, evt.length, false);
+      pushPacket(evt);
+    } else if (evt.type === 'alert') {
+      addPulse('OTHER', 0, true);
+      pushAlert(evt);
+    } else if (evt.type === 'stats') {
+      document.getElementById('stat-packets').textContent = evt.packets;
+      document.getElementById('stat-flows').textContent = evt.flows;
+      document.getElementById('stat-alerts').textContent = evt.alerts;
+      document.getElementById('stat-high').textContent = (evt.alert_counts && evt.alert_counts.high) || 0;
+      document.getElementById('stat-crit').textContent = (evt.alert_counts && evt.alert_counts.critical) || 0;
+    } else if (evt.type === 'done') {
+      running = false;
+      setStatus(false);
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('btn-start').textContent = 'Begin Capture';
+    }
+  };
+}
+connectStream();
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  const speed = parseFloat(document.getElementById('speed').value);
+  fetch('/api/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ speed })
+  }).then(r => {
+    if (r.ok) {
+      running = true;
+      setStatus(true);
+      document.getElementById('btn-start').disabled = true;
+      document.getElementById('btn-reset').disabled = false;
+    }
+  });
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  fetch('/api/reset', { method: 'POST' }).then(() => {
+    running = false;
+    setStatus(false);
+    pulseTicks = [];
+    document.getElementById('alert-feed').innerHTML = '<div class="empty-state">No alerts yet. Begin capture to start analysis.</div>';
+    document.getElementById('pkt-feed').innerHTML = '<div class="empty-state">Awaiting capture start.</div>';
+    document.getElementById('stat-packets').textContent = '0';
+    document.getElementById('stat-flows').textContent = '0';
+    document.getElementById('stat-alerts').textContent = '0';
+    document.getElementById('stat-high').textContent = '0';
+    document.getElementById('stat-crit').textContent = '0';
+    document.getElementById('alert-count').textContent = '0 events';
+    document.getElementById('pkt-count').textContent = '0 shown';
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-reset').disabled = true;
+  });
+});
+</script>
+</body>
+</html>
