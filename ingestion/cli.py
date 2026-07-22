@@ -14,11 +14,19 @@ import json
 import os
 import sys
 
-from .pcap_importer import PcapImporter
-from .live_capture import LiveCapture
-from .flow_tracker import FlowTracker
-from .sinks import JSONLSink
-from .evidence import build_ingestion_manifest
+if __package__ in (None, ""):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from ingestion.pcap_importer import PcapImporter
+    from ingestion.live_capture import LiveCapture
+    from ingestion.flow_tracker import FlowTracker
+    from ingestion.sinks import JSONLSink
+    from ingestion.evidence import build_ingestion_manifest
+else:
+    from .pcap_importer import PcapImporter
+    from .live_capture import LiveCapture
+    from .flow_tracker import FlowTracker
+    from .sinks import JSONLSink
+    from .evidence import build_ingestion_manifest
 
 
 def main():
